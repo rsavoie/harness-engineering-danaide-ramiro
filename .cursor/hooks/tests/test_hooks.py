@@ -9,6 +9,7 @@ HOOKS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HOOKS))
 import comandos  # noqa: E402
 import contexto  # noqa: E402
+import tests_antes_commit  # noqa: E402
 
 
 @pytest.mark.parametrize("comando", [
@@ -74,4 +75,74 @@ def test_contexto_por_stdin():
 def test_comandos_por_stdin_falla_cerrado_con_json_roto():
     resultado = subprocess.run([sys.executable, str(HOOKS / "comandos.py")], input="{roto",
                                capture_output=True, text=True)
+    assert json.loads(resultado.stdout)["permission"] == "deny"
+
+
+@pytest.mark.parametrize("comando", [
+    "git commit -m x",
+    "git commit --amend --no-edit",
+    "git -C ../otro commit -m x",
+    "git --git-dir=.git commit -m x",
+    "sudo git commit -m x",
+    "git add . && git commit -m x",
+    "git status; git commit -m x",
+    "git commit -m x || echo fail",
+])
+def test_detecta_git_commit_en_variantes_y_combinados(comando):
+    assert tests_antes_commit.es_git_commit(comando)
+
+
+@pytest.mark.parametrize("comando", [
+    "git status",
+    "git log --oneline",
+    "git push origin main",
+    "echo git commit",
+    "git show HEAD",
+    "git commit-tree HEAD^{tree} -m x",
+    "python -m pytest -q",
+])
+def test_no_es_git_commit(comando):
+    assert not tests_antes_commit.es_git_commit(comando)
+
+
+def test_commit_con_tests_en_verde_pasa():
+    permiso, _ = tests_antes_commit.decidir(
+        "git commit -m x", correr=lambda cwd=None, timeout=None: (True, ""))
+    assert permiso == "allow"
+
+
+def test_commit_con_tests_en_rojo_frena():
+    permiso, motivo = tests_antes_commit.decidir(
+        "git commit -m x", correr=lambda cwd=None, timeout=None: (False, "1 failed"))
+    assert permiso == "deny" and "1 failed" in motivo
+
+
+def test_comando_sin_commit_no_corre_tests():
+    llamados = []
+
+    def no_deberia(*_a, **_k):
+        llamados.append(1)
+        return True, ""
+
+    assert tests_antes_commit.decidir("git status", correr=no_deberia)[0] == "allow"
+    assert llamados == []
+
+
+def test_timeout_de_tests_frena_el_commit(monkeypatch):
+    def colgado(*_a, **_k):
+        raise subprocess.TimeoutExpired(cmd=tests_antes_commit.COMANDO_TESTS, timeout=1)
+
+    monkeypatch.setattr(subprocess, "run", colgado)
+    ok, detalle = tests_antes_commit.correr_tests(timeout=1)
+    assert ok is False and "timeout" in detalle
+    assert tests_antes_commit.decidir("git commit -m x")[0] == "deny"
+
+
+def test_tests_antes_commit_por_stdin_falla_cerrado_con_json_roto():
+    resultado = subprocess.run(
+        [sys.executable, str(HOOKS / "tests_antes_commit.py")],
+        input="{roto",
+        capture_output=True,
+        text=True,
+    )
     assert json.loads(resultado.stdout)["permission"] == "deny"

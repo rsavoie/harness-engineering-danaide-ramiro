@@ -15,6 +15,8 @@ env:
   # Comando de tests. Vacío = el job avisa y no los corre. Ejemplos:
   #   python -m pytest -q
   #   docker compose run --rm api pytest -q
+  # Mantener alineado con COMANDO_TESTS en .cursor/hooks/tests_antes_commit.py
+  # (el hook local no lee esta variable).
   COMANDO_TESTS: "python -m pytest -q"
   # Reglas de lint (ruff). Errores de sintaxis, nombres sin definir e imports sin usar, para empezar.
   REGLAS_LINT: "--select E,F,W --ignore E501"

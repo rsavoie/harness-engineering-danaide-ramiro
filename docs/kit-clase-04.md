@@ -9,6 +9,7 @@ Lo que ejercita criterio no viene hecho: el hook propio del grupo y el checklist
 | Gate de trazabilidad | `gates/trazabilidad.py` | Una fase tachada en el backlog tiene un `test_r<n>_...` por criterio; si no, rojo |
 | Eval de los specs | `evals/eval_spec.py` | Rúbrica de 0 a 100: ids, forma EARS, tamaño, secciones, sin stack. Umbral arriba del archivo |
 | Hook `comandos` | `.cursor/hooks/comandos.py` | Terminal: nunca push a main, forzado, `--no-verify`, `rm -rf`, `curl \| sh` ni `.env`; con OK, cualquier push |
+| Hook `tests_antes_commit` | `.cursor/hooks/tests_antes_commit.py` | Antes de `git commit` en la terminal: corre `python -m pytest -q` y niega si fallan (failClosed). El comando está hardcodeado: mantenerlo alineado con `COMANDO_TESTS` en `gates.yml` |
 | Hook `contexto` | `.cursor/hooks/contexto.py` | Intenta bloquear lecturas sensibles que pasan por el evento de Grok Build |
 | Hook `spec_primero` | `.cursor/hooks/spec_primero.py` | El de la clase 3, sin cambios |
 | Ignore de Grok Build | `.cursorignore` | Excluye archivos según patrones configurados |

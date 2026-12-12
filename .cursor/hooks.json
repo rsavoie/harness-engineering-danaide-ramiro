@@ -13,6 +13,12 @@
         "command": "python .cursor/hooks/comandos.py",
         "timeout": 10,
         "failClosed": true
+      },
+      {
+        "command": "python .cursor/hooks/tests_antes_commit.py",
+        "matcher": "git",
+        "timeout": 120,
+        "failClosed": true
       }
     ],
     "beforeReadFile": [
