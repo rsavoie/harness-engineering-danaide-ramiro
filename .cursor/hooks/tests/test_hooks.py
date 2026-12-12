@@ -87,6 +87,16 @@ def test_comandos_por_stdin_falla_cerrado_con_json_roto():
     "git add . && git commit -m x",
     "git status; git commit -m x",
     "git commit -m x || echo fail",
+    "git.exe commit -m x",
+    "Git.exe commit -m x",
+    "cmd /c git commit -m x",
+    "cmd.exe /c git commit -m x",
+    'bash -c "git commit -m x"',
+    "sh -c 'git commit -m x'",
+    "Git commit -m x",
+    "GIT commit -m x",
+    "powershell -Command git commit -m x",
+    "pwsh -c git commit -m x",
 ])
 def test_detecta_git_commit_en_variantes_y_combinados(comando):
     assert tests_antes_commit.es_git_commit(comando)
@@ -100,6 +110,7 @@ def test_detecta_git_commit_en_variantes_y_combinados(comando):
     "git show HEAD",
     "git commit-tree HEAD^{tree} -m x",
     "python -m pytest -q",
+    'python -c "import os; os.system(\'git commit -m x\')"',
 ])
 def test_no_es_git_commit(comando):
     assert not tests_antes_commit.es_git_commit(comando)
@@ -146,3 +157,35 @@ def test_tests_antes_commit_por_stdin_falla_cerrado_con_json_roto():
         text=True,
     )
     assert json.loads(resultado.stdout)["permission"] == "deny"
+
+
+def test_raiz_repo_desde_subcarpeta(tmp_path):
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    sub = tmp_path / "deep" / "nested"
+    sub.mkdir(parents=True)
+    raiz = Path(tests_antes_commit.raiz_repo(str(sub))).resolve()
+    assert raiz == tmp_path.resolve()
+
+
+def test_raiz_repo_sin_git_devuelve_cwd(tmp_path):
+    assert tests_antes_commit.raiz_repo(str(tmp_path)) == str(tmp_path)
+
+
+def test_correr_tests_usa_raiz_del_repo(tmp_path, monkeypatch):
+    vistos = []
+    monkeypatch.setattr(tests_antes_commit, "raiz_repo", lambda cwd=None: str(tmp_path))
+
+    def fake_run(*_a, **kwargs):
+        vistos.append(kwargs.get("cwd"))
+
+        class Resultado:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        return Resultado()
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    ok, _ = tests_antes_commit.correr_tests(cwd=str(tmp_path / "sub"))
+    assert ok is True
+    assert vistos == [str(tmp_path)]

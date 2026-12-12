@@ -9,14 +9,14 @@ Lo que ejercita criterio no viene hecho: el hook propio del grupo y el checklist
 | Gate de trazabilidad | `gates/trazabilidad.py` | Una fase tachada en el backlog tiene un `test_r<n>_...` por criterio; si no, rojo |
 | Eval de los specs | `evals/eval_spec.py` | Rúbrica de 0 a 100: ids, forma EARS, tamaño, secciones, sin stack. Umbral arriba del archivo |
 | Hook `comandos` | `.cursor/hooks/comandos.py` | Terminal: nunca push a main, forzado, `--no-verify`, `rm -rf`, `curl \| sh` ni `.env`; con OK, cualquier push |
-| Hook `tests_antes_commit` | `.cursor/hooks/tests_antes_commit.py` | Antes de `git commit` en la terminal: corre `python -m pytest -q` y niega si fallan (failClosed). El comando está hardcodeado: mantenerlo alineado con `COMANDO_TESTS` en `gates.yml` |
+| Hook `tests_antes_commit` | `.cursor/hooks/tests_antes_commit.py` | Antes de `git commit` en la terminal: corre `python -m pytest -q` desde la raíz del repo y niega si fallan (failClosed). Cubre forma corta `git`/`git.exe`, wrappers (`cmd`/`bash`/`powershell`) y mayúsculas; los casos probados no garantizan todas las invocaciones. No cubre ruta absoluta a Git, prefijos `VAR=`, opciones de `sudo`, aliases, GUI/IDE, scripts opacos, plumbing ni MCP. El comando está hardcodeado: mantenerlo alineado con `COMANDO_TESTS` en `gates.yml` |
 | Hook `contexto` | `.cursor/hooks/contexto.py` | Intenta bloquear lecturas sensibles que pasan por el evento de Grok Build |
 | Hook `spec_primero` | `.cursor/hooks/spec_primero.py` | El de la clase 3, sin cambios |
 | Ignore de Grok Build | `.cursorignore` | Excluye archivos según patrones configurados |
 | GitLab | `docs/gitlab-ci.md` | Los mismos gates en `.gitlab-ci.yml` y dónde corre cada uno en Gitflow |
-| Checklist | `docs/checklist-harness-seguro.md` | La plantilla del TFI, vacía |
+| Checklist | `docs/checklist-harness-seguro.md` | Plantilla del TFI: el grupo la completa con evidencias y límites de su fork |
 
-`.cursor/hooks.json` trae los tres hooks. La copia del kit reemplaza las rutas coincidentes: revisen
+`.cursor/hooks.json` trae cuatro hooks (`spec_primero`, `comandos`, `tests_antes_commit`, `contexto`). La copia del kit reemplaza las rutas coincidentes: revisen
 el diff completo y recombinen los archivos y hooks propios, verificando que existan sus scripts.
 Los hooks nuevos van con `failClosed: true`: si el script se rompe, Grok Build frena la acción.
 `spec_primero` sigue fallando abierto: es un freno de equipo, no un control de seguridad. Los hooks

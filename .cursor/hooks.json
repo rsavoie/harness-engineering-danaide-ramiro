@@ -16,7 +16,7 @@
       },
       {
         "command": "python .cursor/hooks/tests_antes_commit.py",
-        "matcher": "git",
+        "matcher": "[Gg][Ii][Tt]",
         "timeout": 120,
         "failClosed": true
       }

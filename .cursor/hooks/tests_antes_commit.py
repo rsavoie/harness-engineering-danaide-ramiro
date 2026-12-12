@@ -1,15 +1,24 @@
 """Hook beforeShellExecution: antes de un git commit, corren los tests del proyecto.
 
 Si el comando (o un tramo de un comando combinado) es un `git commit`, ejecuta
-`python -m pytest -q`. Si los tests fallan, el timeout interno se agota o el hook
-se rompe, responde deny. Si no es un commit, allow sin correr nada.
+`python -m pytest -q` desde la raíz del repo. Si los tests fallan, el timeout
+interno se agota o el hook se rompe, responde deny. Si no es un commit, allow
+sin correr nada.
 
 COMANDO_TESTS de .github/workflows/gates.yml no está en el entorno local del hook.
 El comando de acá está hardcodeado: hay que mantenerlo alineado a mano con CI.
 
-Fuera de alcance: commits desde GUI/IDE sin shell, aliases de git que no digan
-`commit`, scripts que adentro hagan commit (`bash release.sh`), plumbing
-(`git commit-tree`), y herramientas MCP que no pasen por beforeShellExecution.
+Detecta también `git.exe` (forma corta), mayúsculas y wrappers frecuentes
+(`cmd /c`, `bash -c`, `powershell -Command`, etc.). Los casos de prueba no
+garantizan detectar todas las formas de ejecutar un commit.
+
+Fuera de alcance: Git por ruta absoluta o entrecomillada
+(`/usr/bin/git`, `C:\\...\\git.exe`), prefijos de entorno (`VAR=valor git …`),
+opciones de `sudo` distintas de `sudo git` (`sudo -E git …`), aliases que no
+digan `commit`, commits desde GUI/IDE sin shell, scripts que adentro hagan
+commit (`bash release.sh`), plumbing (`git commit-tree`), ofuscación por otro
+intérprete (`python -c ...`) y herramientas MCP que no pasen por
+beforeShellExecution.
 
 Va con failClosed: true en hooks.json. Ante error propio o timeout, niega el commit.
 """
@@ -25,10 +34,24 @@ TIMEOUT_TESTS_S = 110
 
 # Tramos de shell: ; && || | & y saltos de línea (bash y PowerShell reciente).
 SEPARADORES = re.compile(r"&&|\|\||[\n;|&]")
-# git [opciones globales tipo -C, -c, --git-dir] commit ...
+# Wrappers opcionales delante de git: sudo, cmd /c, bash -c, powershell -Command, ...
+_WRAPPER = (
+    r"(?:sudo\s+)?"
+    r"(?:"
+    r"cmd(?:\.exe)?\s+/c\s+"
+    r"|bash\s+-c\s+"
+    r"|sh\s+-c\s+"
+    r"|zsh\s+-c\s+"
+    r"|pwsh(?:\.exe)?\s+-(?:c|Command)\s+"
+    r"|powershell(?:\.exe)?\s+-(?:c|Command)\s+"
+    r")?"
+)
+# git / git.exe [opciones globales tipo -C, -c, --git-dir] commit ...
 GIT_COMMIT = re.compile(
-    r"^\s*(?:sudo\s+)?git(?:\s+(?:-[Cc]\s+\S+|--(?:git-dir|work-tree|namespace)=\S+"
-    r"|-[a-zA-Z]|--[a-zA-Z0-9][\w-]*=\S+|--[a-zA-Z0-9][\w-]*))*\s+commit(?![\w-])",
+    rf"^\s*{_WRAPPER}[`'\"]?\s*git(?:\.exe)?"
+    rf"(?:\s+(?:-[Cc]\s+\S+|--(?:git-dir|work-tree|namespace)=\S+"
+    rf"|-[a-zA-Z]|--[a-zA-Z0-9][\w-]*=\S+|--[a-zA-Z0-9][\w-]*))*\s+"
+    rf"commit(?![\w-])",
     re.I,
 )
 
@@ -51,14 +74,33 @@ def es_git_commit(comando):
     return False
 
 
+def raiz_repo(cwd=None):
+    """Raíz del repo git desde cwd; si no hay, devuelve cwd tal cual."""
+    try:
+        resultado = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            cwd=cwd or None,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return cwd
+    if resultado.returncode != 0:
+        return cwd
+    raiz = (resultado.stdout or "").strip()
+    return raiz or cwd
+
+
 def correr_tests(cwd=None, timeout=TIMEOUT_TESTS_S):
-    """Corre los tests. Devuelve (ok: bool, detalle: str)."""
+    """Corre los tests desde la raíz del repo. Devuelve (ok: bool, detalle: str)."""
+    destino = raiz_repo(cwd)
     try:
         resultado = subprocess.run(
             COMANDO_TESTS,
             capture_output=True,
             text=True,
-            cwd=cwd or None,
+            cwd=destino or None,
             timeout=timeout,
         )
     except subprocess.TimeoutExpired:
