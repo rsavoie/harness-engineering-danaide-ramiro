@@ -88,9 +88,9 @@ En el chat de Cursor, las skills se llaman con `/siguiente-fase` y `/cerrar-fase
 ## Kit de verificación y harness seguro (clase 4)
 
 La rama `referencia/clase-04` trae los gates en CI (trazabilidad, eval de los specs, secretos, tests
-y lint), dos hooks de harness seguro (`comandos` y `contexto`) y la plantilla del checklist de harness
-seguro. Trae solo lo de la clase 4: no pisa el `AGENTS.md` ni la constitución del grupo. El detalle,
-en `docs/kit-clase-04.md` de esa rama.
+y lint), hooks de harness seguro (`comandos`, `contexto` y el propio del grupo `tests_antes_commit`)
+y el checklist de harness seguro (el grupo lo completa). Trae solo lo de la clase 4: no pisa el
+`AGENTS.md` ni la constitución del grupo. El detalle, en `docs/kit-clase-04.md` de esa rama.
 
 Para traerlo al fork, en una rama nueva `gates` que sale de `main`:
 
